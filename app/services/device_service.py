@@ -1,13 +1,19 @@
+import structlog
+
 from app.events import create_offline_alert
 from app.repositories.contracts import DeviceRepository
 
 
 class DeviceAlreadyExistsError(Exception):
-    pass
+    def __init__(self, device_id: str) -> None:
+        self.device_id = device_id
+        super().__init__(f"Device '{device_id}' already exists")
 
 
 class DeviceNotFoundError(Exception):
-    pass
+    def __init__(self, device_id: str) -> None:
+        self.device_id = device_id
+        super().__init__(f"Device '{device_id}' not found")
 
 
 class DeviceService:
@@ -16,10 +22,18 @@ class DeviceService:
 
     def register(self, device):
         if self.repository.get_device(device.device_id) is not None:
-            raise DeviceAlreadyExistsError(
-                f"Device '{device.device_id}' already exists"
-            )
-        return self.repository.add_device(device)
+            raise DeviceAlreadyExistsError(device.device_id)
+
+        structlog.get_logger("netpulse.service").info(
+            "device_registration_requested",
+            device_id=device.device_id,
+        )
+        registered = self.repository.add_device(device)
+        structlog.get_logger("netpulse.service").info(
+            "device_registered",
+            device_id=device.device_id,
+        )
+        return registered
 
     def list(self):
         return self.repository.list_devices()
@@ -27,7 +41,7 @@ class DeviceService:
     def get(self, device_id):
         device = self.repository.get_device(device_id)
         if device is None:
-            raise DeviceNotFoundError(f"Device '{device_id}' not found")
+            raise DeviceNotFoundError(device_id)
         return device
 
     def get_device_summary(self):
@@ -44,11 +58,23 @@ class DeviceService:
     def update_status(self, device_id, status_update):
         existing = self.repository.get_device(device_id)
         if existing is None:
-            raise DeviceNotFoundError(f"Device '{device_id}' not found")
+            raise DeviceNotFoundError(device_id)
 
         if existing["status"] == "online" and status_update.status == "offline":
             updated = self.repository.update_status(device_id, status_update.status)
             create_offline_alert(self.repository, device_id)
+            structlog.get_logger("netpulse.service").info(
+                "device_status_changed",
+                device_id=device_id,
+                status=status_update.status,
+            )
             return updated
 
-        return self.repository.update_status(device_id, status_update.status)
+        updated = self.repository.update_status(device_id, status_update.status)
+        if existing["status"] != status_update.status:
+            structlog.get_logger("netpulse.service").info(
+                "device_status_changed",
+                device_id=device_id,
+                status=status_update.status,
+            )
+        return updated
