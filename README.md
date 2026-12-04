@@ -20,4 +20,8 @@ Run the sequential versus concurrent probe demonstration:
 .venv/bin/python -m examples.async_probe_demo
 ```
 
-Device and alert data is held only in memory. Restarting Uvicorn clears all registered devices and alerts.
+## Runtime and persistence
+
+Uvicorn is the ASGI server and FastAPI is the ASGI application. ASGI supports asynchronous endpoints such as the simulated probe. This lab uses SQLite with synchronous SQLAlchemy 2.x sessions. Database routes are synchronous where practical, so blocking database calls are kept out of async handlers; the probe remains an async endpoint but only performs a non-mutating simulation. The older WSGI interface was designed around the synchronous Python web-server/application model, while ASGI adds native async request support.
+
+NetPulse stores devices and alerts in `netpulse.db`. Restarting Uvicorn does not delete this SQLite file, and registered data remains available after restart. The database file is excluded from Git.

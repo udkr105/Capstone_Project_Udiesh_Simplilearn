@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
 from app.models import (
     AlertResponse,
@@ -7,13 +7,16 @@ from app.models import (
     DeviceSummary,
     StatusUpdate,
 )
-from app.repositories.device_repository import InMemoryDeviceRepository
+from app.db.database import get_session
+from app.repositories.sqlalchemy_device_repository import SQLAlchemyDeviceRepository
 from app.services.device_service import DeviceService
 from app.services.probe import simulate_device_probe
 
 router = APIRouter()
-repository = InMemoryDeviceRepository()
-service = DeviceService(repository)
+
+
+def get_service(session=Depends(get_session, scope="function")):
+    return DeviceService(SQLAlchemyDeviceRepository(session))
 
 
 @router.get("/health")
@@ -27,22 +30,22 @@ def health():
     response_model=DeviceResponse,
     responses={409: {"description": "Device ID already exists"}},
 )
-def register_device(device: DeviceCreate):
+def register_device(device: DeviceCreate, service=Depends(get_service)):
     return service.register(device)
 
 
 @router.get("/devices", response_model=list[DeviceResponse])
-def list_devices():
+def list_devices(service=Depends(get_service)):
     return service.list()
 
 
 @router.get("/devices/summary", response_model=DeviceSummary)
-def get_device_summary():
+def get_device_summary(service=Depends(get_service)):
     return service.get_device_summary()
 
 
 @router.get("/devices/{device_id}/probe")
-async def probe_device(device_id: str):
+async def probe_device(device_id: str, service=Depends(get_service)):
     service.get(device_id)
     return await simulate_device_probe(device_id)
 
@@ -52,7 +55,7 @@ async def probe_device(device_id: str):
     response_model=DeviceResponse,
     responses={404: {"description": "Device not found"}},
 )
-def get_device(device_id: str):
+def get_device(device_id: str, service=Depends(get_service)):
     return service.get(device_id)
 
 
@@ -61,10 +64,15 @@ def get_device(device_id: str):
     response_model=DeviceResponse,
     responses={404: {"description": "Device not found"}},
 )
-def update_device_status(device_id: str, status_update: StatusUpdate):
+def update_device_status(
+    device_id: str,
+    status_update: StatusUpdate,
+    service=Depends(get_service),
+):
     return service.update_status(device_id, status_update)
 
 
 @router.get("/alerts", response_model=list[AlertResponse])
-def list_alerts():
+def list_alerts(service=Depends(get_service)):
+    repository = service.repository
     return repository.list_alerts()
