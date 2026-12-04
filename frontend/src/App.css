@@ -311,6 +311,28 @@ td code {
   background: #daf1ec;
 }
 
+.status-button {
+  min-width: 58px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.status-button.online {
+  color: #126b5a;
+  background: #daf1ec;
+}
+
+.status-button.offline {
+  color: #a33d38;
+  background: #f6dfdd;
+}
+
 .status.offline {
   color: #a33d38;
   background: #f6dfdd;
@@ -660,6 +682,119 @@ td code {
   font-size: 13px;
 }
 
+.identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.identity {
+  display: grid;
+  min-width: 90px;
+  text-align: right;
+}
+
+.identity strong {
+  color: #18232d;
+  font-size: 13px;
+}
+
+.identity small {
+  color: #16866f;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.login-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background:
+    linear-gradient(135deg, rgba(20, 87, 140, 0.08), transparent 48%),
+    #eef3f7;
+}
+
+.login-panel {
+  width: min(420px, 100%);
+  overflow: hidden;
+  border: 1px solid #ccd9e2;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(18, 49, 76, 0.12);
+}
+
+.login-brand {
+  padding: 28px;
+  border-bottom: 1px solid #244963;
+  background: #12324a;
+  color: #fff;
+}
+
+.login-brand p {
+  color: #86c8df;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.login-brand h1 {
+  margin: 4px 0 0;
+  color: #fff;
+  font-size: 32px;
+}
+
+.login-panel form {
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+}
+
+.login-panel form h2 {
+  margin: 0;
+  color: #18232d;
+}
+
+.login-panel form label {
+  display: grid;
+  gap: 7px;
+  color: #52606d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.login-panel form input {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+  border: 1px solid #ccd4da;
+  border-radius: 5px;
+  background: #fff;
+  color: #18232d;
+  font: inherit;
+}
+
+.password-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.password-field button {
+  min-width: 66px;
+  border: 1px solid #ccd4da;
+  border-left: 0;
+  border-radius: 0 5px 5px 0;
+  background: #f6f8f9;
+  color: #52606d;
+  cursor: pointer;
+}
+
+.login-button {
+  width: 100%;
+  min-height: 44px;
+}
+
 @media (max-width: 720px) {
   .dashboard {
     padding: 18px 12px;
@@ -675,6 +810,15 @@ td code {
   }
 
   .header-status {
+    display: none;
+  }
+
+  .identity-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .identity {
     display: none;
   }
 

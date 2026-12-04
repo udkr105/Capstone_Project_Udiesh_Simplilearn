@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
+import { useAuth } from './auth/AuthContext'
 
 type DeviceStatus = 'online' | 'offline'
 type DeviceType = 'router' | 'switch' | 'server'
@@ -54,6 +55,7 @@ const emptyForm = {
 }
 
 function App() {
+  const { profile, logout, apiFetch } = useAuth()
   const [fullInventory, setFullInventory] = useState<Device[]>([])
   const [devices, setDevices] = useState<Device[]>([])
   const [loading, setLoading] = useState(true)
@@ -74,7 +76,7 @@ function App() {
     try {
       setAnalyticsLoading(true)
       setAnalyticsError(null)
-      const response = await fetch('/api/analytics/devices')
+      const response = await apiFetch('/analytics/devices')
       if (!response.ok) throw new Error(`Analytics request failed with ${response.status}`)
       const data: DeviceAnalytics = await response.json()
       setAnalytics(data)
@@ -86,7 +88,7 @@ function App() {
   }
 
   async function loadFullInventory() {
-    const response = await fetch('/api/devices')
+    const response = await apiFetch('/devices')
     if (!response.ok) throw new Error(`Request failed with ${response.status}`)
     const data: Device[] = await response.json()
     setFullInventory(data)
@@ -102,7 +104,7 @@ function App() {
       if (statusFilter) params.set('status', statusFilter)
       if (typeFilter) params.set('device_type', typeFilter)
 
-      const response = await fetch(`/api/devices${params.size ? `?${params}` : ''}`)
+      const response = await apiFetch(`/devices${params.size ? `?${params}` : ''}`)
       if (!response.ok) throw new Error(`Request failed with ${response.status}`)
       const data: Device[] = await response.json()
       setDevices(data)
@@ -135,6 +137,28 @@ function App() {
     setTypeFilter('')
   }
 
+  async function updateDeviceStatus(device: Device) {
+    const nextStatus = device.status === 'online' ? 'offline' : 'online'
+    setError(null)
+
+    try {
+      const response = await apiFetch(`/devices/${encodeURIComponent(device.device_id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      })
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(body?.detail || `Status update failed with ${response.status}`)
+      }
+
+      await Promise.all([loadFullInventory(), loadFilteredInventory(), loadAnalytics()])
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to update device status')
+    }
+  }
+
   async function submitDevice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
@@ -146,7 +170,7 @@ function App() {
 
     setSubmitting(true)
     try {
-      const response = await fetch('/api/devices', {
+      const response = await apiFetch('/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -184,9 +208,20 @@ function App() {
           <p className="eyebrow">Network operations</p>
           <h1>NetPulse</h1>
         </div>
-        <button className="primary-button" type="button" onClick={() => setFormOpen(true)}>
-          Add Device
-        </button>
+        <div className="identity-actions">
+          {profile && (
+            <span className="identity">
+              <strong>{profile.username}</strong>
+              <small>{profile.role}</small>
+            </span>
+          )}
+          {profile?.role === 'admin' && (
+            <button className="primary-button" type="button" onClick={() => setFormOpen(true)}>
+              Add Device
+            </button>
+          )}
+          <button className="secondary-button" type="button" onClick={logout}>Logout</button>
+        </div>
       </header>
 
       {success && <p className="success-message" role="status">{success}</p>}
@@ -359,7 +394,20 @@ function App() {
                     <td>{device.name}</td>
                     <td>{device.device_type}</td>
                     <td>{device.ip_address}</td>
-                    <td><span className={`status ${device.status}`}>{device.status}</span></td>
+                    <td>
+                      {profile?.role === 'admin' ? (
+                        <button
+                          className={`status-button ${device.status}`}
+                          type="button"
+                          onClick={() => updateDeviceStatus(device)}
+                          title={`Change status to ${device.status === 'online' ? 'offline' : 'online'}`}
+                        >
+                          {device.status}
+                        </button>
+                      ) : (
+                        <span className={`status ${device.status}`}>{device.status}</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

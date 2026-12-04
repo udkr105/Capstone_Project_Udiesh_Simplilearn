@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 netpulse.db
 netpulse-h7-backup-*.db
+netpulse-h9-backup-*.db
+.env
+*.env
+!.env.example

@@ -7,9 +7,10 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from app.db.database import Base, get_session
-from app.db.models import AlertRow
+from app.db.models import AlertRow, UserRow
 from app.logging_config import redact_sensitive_fields
 from app.main import app
+from app.security import create_access_token, hash_password
 
 
 def test_supplied_request_id_is_returned():
@@ -110,6 +111,16 @@ def test_isolated_sqlite_request_workflow(tmp_path):
     app.dependency_overrides[get_session] = override_get_session
 
     try:
+        with session_factory() as setup_session:
+            setup_session.add(UserRow(
+                username="admin",
+                hashed_password=hash_password("AdminPassword123"),
+                role="admin",
+                is_active=True,
+            ))
+            setup_session.commit()
+        token = create_access_token("admin", "admin")
+
         with TestClient(app) as client:
             registered = client.post(
                 "/devices",
@@ -120,21 +131,30 @@ def test_isolated_sqlite_request_workflow(tmp_path):
                     "ip_address": "192.168.10.99",
                     "status": "online",
                 },
-                headers={"X-Request-ID": "lab-trace-test"},
+                headers={
+                    "X-Request-ID": "lab-trace-test",
+                    "Authorization": f"Bearer {token}",
+                },
             )
             assert registered.status_code == 201
 
             changed = client.patch(
                 "/devices/RTR-TEST/status",
                 json={"status": "offline"},
-                headers={"X-Request-ID": "lab-trace-test"},
+                headers={
+                    "X-Request-ID": "lab-trace-test",
+                    "Authorization": f"Bearer {token}",
+                },
             )
             assert changed.status_code == 200
 
             repeated = client.patch(
                 "/devices/RTR-TEST/status",
                 json={"status": "offline"},
-                headers={"X-Request-ID": "lab-trace-test"},
+                headers={
+                    "X-Request-ID": "lab-trace-test",
+                    "Authorization": f"Bearer {token}",
+                },
             )
             assert repeated.status_code == 200
 
@@ -168,10 +188,23 @@ def test_missing_device_returns_safe_404(tmp_path):
     app.dependency_overrides[get_session] = override_get_session
 
     try:
+        with session_factory() as setup_session:
+            setup_session.add(UserRow(
+                username="viewer",
+                hashed_password=hash_password("ViewerPassword123"),
+                role="viewer",
+                is_active=True,
+            ))
+            setup_session.commit()
+        token = create_access_token("viewer", "viewer")
+
         with TestClient(app) as client:
             response = client.get(
                 "/devices/unknown-404",
-                headers={"X-Request-ID": "lab-trace-301"},
+                headers={
+                    "X-Request-ID": "lab-trace-301",
+                    "Authorization": f"Bearer {token}",
+                },
             )
 
         assert response.status_code == 404

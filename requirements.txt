@@ -5,3 +5,6 @@ SQLAlchemy>=2,<3
 structlog
 httpx
 pytest
+PyJWT>=2.10,<3
+pwdlib[argon2]>=0.3,<1
+python-dotenv>=1.2,<2

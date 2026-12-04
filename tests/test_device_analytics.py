@@ -6,8 +6,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.db.database import Base, get_session
-from app.db.models import AlertRow, DeviceRow
+from app.db.models import AlertRow, DeviceRow, UserRow
 from app.main import app
+from app.security import create_access_token, hash_password
 from app.repositories.analytics_repository import DeviceAnalyticsRepository
 
 
@@ -120,8 +121,24 @@ def test_analytics_endpoint_uses_temporary_session(tmp_path):
 
     app.dependency_overrides[get_session] = override_get_session
     try:
+        with session_factory() as setup_session:
+            setup_session.add(UserRow(
+                username="admin",
+                hashed_password=hash_password("AdminPassword123"),
+                role="admin",
+                is_active=True,
+            ))
+            setup_session.commit()
+
+        token = create_access_token("admin", "admin")
         with TestClient(app) as client:
-            response = client.get("/analytics/devices", headers={"X-Request-ID": "analytics-test"})
+            response = client.get(
+                "/analytics/devices",
+                headers={
+                    "X-Request-ID": "analytics-test",
+                    "Authorization": f"Bearer {token}",
+                },
+            )
 
         assert response.status_code == 200
         assert response.headers["X-Request-ID"] == "analytics-test"
