@@ -87,6 +87,18 @@ def test_initial_offline_registration_creates_no_alert():
     assert repository.list_alerts() == []
 
 
+def test_list_filters_searches_sorts_and_paginates():
+    repository = InMemoryDeviceRepository()
+    service = DeviceService(repository)
+    service.register(make_device("RTR-103", "router", "192.168.10.3", "offline"))
+    service.register(make_device("SW-102", "switch", "192.168.10.2", "online"))
+    service.register(make_device("RTR-101", "router", "192.168.10.1", "online"))
+
+    assert [device["device_id"] for device in service.list(status="offline")] == ["RTR-103"]
+    assert [device["device_id"] for device in service.list(search="RTR")] == ["RTR-101", "RTR-103"]
+    assert [device["device_id"] for device in service.list(limit=1, offset=1)] == ["RTR-103"]
+
+
 def test_simulate_device_probe():
     result = asyncio.run(simulate_device_probe("RTR-101"))
 

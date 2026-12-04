@@ -35,8 +35,28 @@ class DeviceService:
         )
         return registered
 
-    def list(self):
-        return self.repository.list_devices()
+    def list(self, status=None, device_type=None, search=None, limit=None, offset=0):
+        devices = self.repository.list_devices()
+
+        if status is not None:
+            devices = [device for device in devices if device["status"] == status]
+        if device_type is not None:
+            devices = [device for device in devices if device["device_type"] == device_type]
+        if search:
+            needle = search.lower()
+            devices = [
+                device
+                for device in devices
+                if needle in device["name"].lower()
+            ]
+
+        devices = sorted(devices, key=lambda device: device["device_id"])
+
+        if limit is not None:
+            return devices[offset:offset + limit]
+        if offset:
+            return devices[offset:offset + 50]
+        return devices
 
     def get(self, device_id):
         device = self.repository.get_device(device_id)

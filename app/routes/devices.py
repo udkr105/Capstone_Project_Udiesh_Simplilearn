@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query, status
 
 from app.models import (
     AlertResponse,
@@ -35,8 +37,21 @@ def register_device(device: DeviceCreate, service=Depends(get_service)):
 
 
 @router.get("/devices", response_model=list[DeviceResponse])
-def list_devices(service=Depends(get_service)):
-    return service.list()
+def list_devices(
+    status_filter: Literal["online", "offline"] | None = Query(default=None, alias="status"),
+    device_type: Literal["router", "switch", "server"] | None = None,
+    search: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    service=Depends(get_service),
+):
+    return service.list(
+        status=status_filter,
+        device_type=device_type,
+        search=search,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/devices/summary", response_model=DeviceSummary)
