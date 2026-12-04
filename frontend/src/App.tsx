@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
+import './modern.css'
 import { useAuth } from './auth/AuthContext'
 
 type DeviceStatus = 'online' | 'offline'
