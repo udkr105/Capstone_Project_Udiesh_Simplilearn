@@ -8,3 +8,4 @@ netpulse-h9-backup-*.db
 .env
 *.env
 !.env.example
+*.zip
