@@ -7,6 +7,7 @@ import structlog
 from app.db.database import Base, engine
 from app.db import models as _database_models
 from app.routes.devices import router
+from app.routes.analytics import router as analytics_router
 from app.logging_config import configure_logging
 from app.middleware.request_id import RequestIDMiddleware
 from app.services.device_service import (
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="NetPulse", lifespan=lifespan)
 app.add_middleware(RequestIDMiddleware)
 app.include_router(router)
+app.include_router(analytics_router)
 
 
 @app.exception_handler(DeviceAlreadyExistsError)

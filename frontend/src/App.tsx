@@ -13,6 +13,38 @@ type Device = {
   status: DeviceStatus
 }
 
+type DeviceTypeCount = {
+  device_type: string
+  online: number
+  offline: number
+  total: number
+}
+
+type DeviceAlertCount = {
+  device_id: string
+  name: string
+  alert_count: number
+}
+
+type LatestAlert = {
+  device_id: string
+  name: string
+  message: string
+  timestamp: string
+}
+
+type DeviceAnalytics = {
+  total_devices: number
+  online_devices: number
+  offline_devices: number
+  condition_match_count: number
+  device_type_counts: DeviceTypeCount[]
+  total_alerts: number
+  alert_counts_by_device: DeviceAlertCount[]
+  repeated_alert_devices: DeviceAlertCount[]
+  latest_alerts: LatestAlert[]
+}
+
 const emptyForm = {
   device_id: '',
   name: '',
@@ -34,6 +66,24 @@ function App() {
   const [formError, setFormError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [form, setForm] = useState(emptyForm)
+  const [analytics, setAnalytics] = useState<DeviceAnalytics | null>(null)
+  const [analyticsLoading, setAnalyticsLoading] = useState(true)
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null)
+
+  async function loadAnalytics() {
+    try {
+      setAnalyticsLoading(true)
+      setAnalyticsError(null)
+      const response = await fetch('/api/analytics/devices')
+      if (!response.ok) throw new Error(`Analytics request failed with ${response.status}`)
+      const data: DeviceAnalytics = await response.json()
+      setAnalytics(data)
+    } catch (caught) {
+      setAnalyticsError(caught instanceof Error ? caught.message : 'Unable to load analytics')
+    } finally {
+      setAnalyticsLoading(false)
+    }
+  }
 
   async function loadFullInventory() {
     const response = await fetch('/api/devices')
@@ -64,6 +114,7 @@ function App() {
   }
 
   useEffect(() => {
+    loadAnalytics()
     loadFullInventory().catch((caught) => {
       setError(caught instanceof Error ? caught.message : 'Unable to load devices')
       setLoading(false)
@@ -118,7 +169,7 @@ function App() {
       setSuccess(`${form.name.trim()} was registered successfully.`)
       setForm(emptyForm)
       setFormOpen(false)
-      await Promise.all([loadFullInventory(), loadFilteredInventory()])
+      await Promise.all([loadFullInventory(), loadFilteredInventory(), loadAnalytics()])
     } catch (caught) {
       setFormError(caught instanceof Error ? caught.message : 'Unable to register device')
     } finally {
@@ -152,6 +203,95 @@ function App() {
         <article className="summary-card offline">
           <p>Offline Devices</p>
           <strong>{offlineCount}</strong>
+        </article>
+      </section>
+
+      <section className="analytics-grid" aria-label="NetPulse analytics">
+        <article className="analytics-panel">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Health distribution</p>
+              <h2>Device Analytics</h2>
+            </div>
+          </div>
+
+          {analyticsLoading && <p className="state" role="status">Loading device analytics...</p>}
+          {!analyticsLoading && analyticsError && <p className="state error" role="alert">{analyticsError}</p>}
+          {!analyticsLoading && !analyticsError && (!analytics || analytics.device_type_counts.length === 0) && (
+            <p className="state">No device analytics are available.</p>
+          )}
+
+          {!analyticsLoading && !analyticsError && analytics && analytics.device_type_counts.length > 0 && (
+            <div className="distribution-list">
+              {analytics.device_type_counts.map((item) => (
+                <div className="distribution-row" key={item.device_type}>
+                  <div className="distribution-label">
+                    <span>{item.device_type}</span>
+                    <strong>{item.total}</strong>
+                  </div>
+                  <div className="stacked-bar" aria-label={`${item.device_type}: ${item.online} online, ${item.offline} offline`}>
+                    <span
+                      className="bar-online"
+                      style={{ width: `${item.total ? (item.online / item.total) * 100 : 0}%` }}
+                    />
+                    <span
+                      className="bar-offline"
+                      style={{ width: `${item.total ? (item.offline / item.total) * 100 : 0}%` }}
+                    />
+                  </div>
+                  <div className="distribution-legend">
+                    <span><i className="online-dot"></i>{item.online} online</span>
+                    <span><i className="offline-dot"></i>{item.offline} offline</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className="analytics-panel">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Alert intelligence</p>
+              <h2>Alert Analytics</h2>
+            </div>
+          </div>
+
+          {analyticsLoading && <p className="state" role="status">Loading alert analytics...</p>}
+          {!analyticsLoading && analyticsError && <p className="state error" role="alert">{analyticsError}</p>}
+          {!analyticsLoading && !analyticsError && analytics && (
+            <>
+              <div className="alert-summary">
+                <div><span>Total Alerts</span><strong>{analytics.total_alerts}</strong></div>
+                <div><span>Repeated Devices</span><strong>{analytics.repeated_alert_devices.length}</strong></div>
+              </div>
+
+              {analytics.repeated_alert_devices.length > 0 ? (
+                <div className="repeated-list">
+                  <h3>Repeated Alert Devices</h3>
+                  {analytics.repeated_alert_devices.map((item) => (
+                    <div className="repeated-row" key={item.device_id}>
+                      <div><strong>{item.name}</strong><code>{item.device_id}</code></div>
+                      <span>{item.alert_count} alerts</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="panel-state">No repeated-alert devices.</p>
+              )}
+
+              <div className="latest-alerts">
+                <h3>Latest Alerts</h3>
+                {analytics.latest_alerts.length > 0 ? analytics.latest_alerts.slice(0, 4).map((item) => (
+                  <div className="latest-alert" key={`${item.device_id}-${item.timestamp}`}>
+                    <div><strong>{item.name}</strong><code>{item.device_id}</code></div>
+                    <p>{item.message}</p>
+                    <time>{new Date(item.timestamp).toLocaleString()}</time>
+                  </div>
+                )) : <p className="panel-state">No alerts recorded.</p>}
+              </div>
+            </>
+          )}
         </article>
       </section>
 
